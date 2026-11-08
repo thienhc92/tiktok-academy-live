@@ -1,0 +1,11 @@
+{
+  "name": "Phật Tâm LIVE — Listener theo phiên",
+  "image": "mcr.microsoft.com/devcontainers/javascript-node:24-bookworm",
+  "features": {"ghcr.io/devcontainers/features/github-cli:1": {}},
+  "forwardPorts": [3002],
+  "portsAttributes": {
+    "3002": {"label": "TikTok Gateway (xác thực Admin)", "onAutoForward": "notify"},
+    "3001": {"onAutoForward": "ignore"}
+  },
+  "otherPortsAttributes": {"onAutoForward": "ignore"}
+}
