@@ -59,25 +59,98 @@ bằng JS. Cookie phiên opaque HttpOnly, SameSite Strict, Secure khi origin HTT
 hết hạn 2 giờ; giới hạn 5 lần đăng nhập sai/phút. Không nhập cookie/token TikTok.
 Không có mật khẩu mặc định. Thiếu mật khẩu server vẫn chạy nhưng API đóng (503).
 
-## iPad / Codespaces riêng
+## iPad — Codespaces Free theo phiên LIVE
 
-Nếu dùng Codespaces hoặc dev host riêng đã được chủ sở hữu quản lý:
+Website vẫn ở Cloudflare Pages; Codespace chỉ chạy Node Listener và SQLite. Không
+chạy Vite/website dev trên iPad, không cần port3001. Chỉ gateway3002 được public;
+API/login/socket vẫn cần khóa Gateway server và phiên Admin. `/healthz` và proof
+chỉ trả trạng thái tiến trình/chữ ký, không trả dữ liệu người xem hoặc quyền Admin.
 
-1. Chỉ forward port 3001 ở chế độ **Private**, không đổi sang Public, không forward3002.
-2. Lấy URL HTTPS riêng của port3001. Trong terminal 1 đặt `TRIAL_ORIGIN` bằng đúng
-   origin URL đó (không slash cuối), rồi đặt mật khẩu và chạy server.
-3. Trong terminal 2 đặt `TRIAL_PUBLIC_HOST` bằng hostname URL đó, chạy `npm run dev:trial`.
-4. Safari đăng nhập GitHub cho private forwarded port, rồi đăng nhập quản trị thử nghiệm.
-   Vite chỉ proxy `/api/temple` và `/socket.io` khi dùng `dev:trial`. Không sửa Pages.
+### Thiết lập một lần (chủ sở hữu thao tác Safari)
 
-Xem [phương án nối domain website hiện có](../deploy/live/README.md) cho HTTPS/WSS qua Pages proxy và cấu hình host sau khi được duyệt. Không cần Codespaces để vận hành website thật.
+1. PR #26 **chưa được merge**. Chủ sở hữu cần duyệt phát hành frontend/proxy trước
+   khi các URL Admin/Broadcast mới hoạt động trên domain production. Có thể thử
+   trên Cloudflare Preview của PR trước; không thay đổi production trong task này.
+2. GitHub → Settings → Codespaces → Secrets: tạo `TRIAL_ADMIN_PASSWORD` (ít nhất
+   16 ký tự), `LIVE_GATEWAY_KEY` (ít nhất32 ký tự ngẫu nhiên từ trình quản lý mật
+   khẩu); cấp quyền **chỉ repository này**. Không gửi giá trị vào chat, commit,
+   terminal command/history hay URL. Không tự ghi đè secret đang có.
+3. Cloudflare Pages → project này → Settings → Variables and Secrets: sau khi
+   được duyệt cấu hình môi trường tương ứng, đặt `FRONTEND_ORIGIN` bằng chính xác
+   origin website (production: `https://tiktok-academy-live.pages.dev`, không slash
+   cuối); tạo secret `LIVE_GATEWAY_KEY` cùng giá trị với Codespaces. **Không** dùng
+   biến `VITE_*`, không đưa mật khẩu Admin lên Pages. Với chế độ Codespaces, không
+   cần `LIVE_BACKEND_ORIGIN`. Các thay đổi binding cần một bản phát hành được duyệt
+   một lần; đổi endpoint từng buổi LIVE không cần build/deploy lại.
+4. Repository → Code → Codespaces → chọn branch `feature/live-control` khi thử PR,
+   hoặc branch đã được duyệt sau này → tạo máy **2-core**, chủ sở hữu billing là
+   tài khoản cá nhân. Không tạo prebuild/scheduled job. Không thêm phương thức
+   thanh toán; nếu tài khoản đã có thanh toán, kiểm tra budget chặn chi tiêu
+   Codespaces ở0 và hạn mức Free trước khi tạo. Chúng tôi chưa tạo tài nguyên này.
+5. Mở terminal trong Codespace trên Safari. Nếu dùng Preview, đặt biến không bí mật
+   `TRIAL_ORIGIN` bằng origin Preview chính xác trước khi chạy lệnh. Mặc định là
+   domain Pages production. Khi thêm Secrets sau khi tạo Codespace, khởi động lại
+   Codespace để nhận biến mới. Devcontainer cung cấp Node24 và GitHub CLI.
 
-Node thử nghiệm mặc định bind 127.0.0.1:3002. `TRIAL_ORIGIN` chỉ cho HTTPS hoặc HTTP loopback;
-Origin của POST và Socket.IO phải khớp. Tất cả state/Connect/Disconnect/socket cần
-phiên hợp lệ. Socket chỉ gửi snapshot, không nhận event/điểm từ browser.
-Codespaces có thể ngủ/dừng: không cam kết chạy liên tục, không mua máy chủ.
-Chưa triển khai host/Access/route production. Trang Pages hiện có không tự chạy
-Node listener; URL production không kết nối được backend này nếu chưa duyệt triển khai.
+### Mỗi buổi LIVE: một lệnh
+
+```bash
+npm run live:codespaces
+```
+
+Lệnh kiểm tra Secrets, cài dependencies backend nếu lockfile thay đổi, khởi động
+SQLite/Listener/Socket.IO và yêu cầu GitHub public **duy nhất port3002**. Nếu GitHub
+CLI bị403 hoặc chính sách không cho public, mở tab **Ports** →3002 → Port Visibility
+→Public bằng Safari; các cổng khác để Private. Không public3001, không tắt xác thực.
+Nếu tài khoản/tổ chức cấm public port thì chưa thể nối Pages theo phương án này.
+Lệnh chỉ in URL và trạng thái tiến trình, **không tự Connect TikTok**.
+
+- Gateway: `https://<ten-codespace>-3002.app.github.dev` (lệnh in URL thực tế).
+- Chọn Gateway: `https://tiktok-academy-live.pages.dev/api/temple/endpoint`.
+- Admin: `https://tiktok-academy-live.pages.dev/admin/tiktok`.
+- Broadcast: `https://tiktok-academy-live.pages.dev/broadcast/tiktok`.
+
+Mở trang chọn Gateway, dán URL vừa in, bấm **Lưu Gateway** → đăng nhập Admin → nhập
+username đang LIVE → **Kết nối**. Chỉ khi SDK xác nhận vào phòng mới hiện **Đã kết
+nối** và nút **Mở Web Broadcast**. Chia sẻ màn hình Broadcast lên TikTok bằng cách
+của bạn; ứng dụng không bắt đầu LIVE thay tài khoản. Khi kết thúc: **Ngắt kết nối**,
+Ctrl+C terminal, rồi GitHub Codespaces → **Stop codespace** để dừng tính giờ máy.
+
+Pages xác minh challenge HMAC từ Gateway trước khi gửi cookie/mật khẩu/khóa tới
+endpoint mới, chỉ chấp nhận HTTPS `*-3002.app.github.dev`, không theo redirect.
+Endpoint lưu trong cookie HttpOnly/Secure/SameSite Strict có chữ ký, hạn7 ngày;
+chọn lại nếu hết hạn hoặc tạo Codespace khác. Admin phiên2 giờ, cần đăng nhập lại
+khi hết hạn hoặc restart backend. Cookie cùng domain Pages tránh phụ thuộc cookie
+bên thứ ba Safari. Broadcast dùng WSS cùng domain Pages; URL WSS Codespaces trực
+tiếp không phải API công khai cho browser. Không cần CORS `*` hoặc token frontend.
+
+### Miễn phí, timeout, dữ liệu và giới hạn
+
+Theo [GitHub billing](https://docs.github.com/en/billing/concepts/product-billing/github-codespaces),
+tài khoản cá nhân Free có **120 core-hours/tháng**, tức khoảng **60 giờ máy2-core**,
+và **15 GB-month** storage. Không có payment method thì hết quota sẽ bị chặn; nếu
+đã có payment method phải kiểm tra budget có chặn chi tiêu, không chỉ cảnh báo.
+Codespace dừng vẫn tiêu thụ storage. Không mua quota khi hết, chờ tháng mới.
+
+[Idle timeout](https://docs.github.com/en/codespaces/setting-your-user-preferences/setting-your-timeout-period-for-github-codespaces)
+mặc định30 phút, cấu hình cá nhân5–240 phút; vòng đời chạy tối đa12 giờ. Tương tác bàn phím/chuột
+và output terminal đặt lại idle timer; chỉ mở forwarded port hoặc nhận WSS im
+lặng không bảo đảm giữ máy thức. Không dùng keepalive giả hoặc vô hiệu hóa chính sách;
+chủ sở hữu có thể chọn timeout phù hợp buổi LIVE trong quota. Ngủ/stop/iPad mất
+mạng: UI báo lỗi, retry có giới hạn; resume rồi chạy lại lệnh và Connect cùng phòng.
+Đây không phải dịch vụ24/7; cần kiểm thử buổi LIVE thực tế trước khi tin cậy.
+
+SQLite nằm trong `trial-server/data/` của Codespace, giữ khi Stop/Resume, **mất nếu
+xóa Codespace hoặc bị tự dọn**. Sau Disconnect/Ctrl+C để DB đóng sạch, tải thư mục
+`trial-server/data` bằng Files →Download về Files trên iPad; không commit DB chứa
+người xem. Khôi phục vào cùng thư mục khi Listener đã dừng. Không tự migration/xóa
+hoặc ghi đè DB. Không đặt Secrets trong DB/backup. MOCK trên trình duyệt độc lập.
+
+Môi trường Codex hiện tại không phải Codespaces; API đọc Codespaces trả403
+`Resource not accessible by integration`. Chưa có URL Codespace thực để xác minh
+public HTTPS/WSS hay thiết bị Safari vật lý. Test tự động dùng Chromium viewport
+768×1024 và fixtures chỉ trong unit tests; runtime không tạo sự kiện TikTok giả.
+Cần chủ sở hữu mở Codespace và một username đang LIVE để xác minh sáu loại sự kiện.
 
 ## Dữ liệu, định danh và sự kiện
 

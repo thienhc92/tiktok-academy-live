@@ -1,5 +1,7 @@
 # Nối website hiện có với Node Listener — chuẩn bị, chưa triển khai
 
+Phương án đang ưu tiên: **Codespaces Free theo phiên LIVE**, xem [hướng dẫn iPad và lệnh khởi động](../../trial-server/README.md#ipad--codespaces-free-theo-phiên-live). Tài liệu host thường trực bên dưới chỉ là phương án tham khảo; chưa duyệt mua hoặc deploy production.
+
 ## Audit ngày 07/11/2026
 
 - Website `https://tiktok-academy-live.pages.dev` trả HTTP200 và header `cf-ray`.

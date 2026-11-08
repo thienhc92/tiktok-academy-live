@@ -12,6 +12,6 @@ if(bind==='0.0.0.0'&&(!origin.startsWith('https:')||!gatewayKey||gatewayKey.leng
 const folder=resolve(process.env.TRIAL_DATA_DIR??fileURLToPath(new URL('./data/',import.meta.url)));mkdirSync(folder,{recursive:true,mode:0o700});
 const repository=new SQLiteTempleRepository(resolve(folder,'live.sqlite'));
 const diagnostics=new Map<string,number>();
-const gateway=createGateway({origin,password:process.env.TRIAL_ADMIN_PASSWORD??'',repository,gatewayKey,connector:()=>new TikTokConnector(code=>{if(Date.now()-(diagnostics.get(code)??0)>10000){diagnostics.set(code,Date.now());console.warn('[TikTok]',code);}})});
+const gateway=createGateway({origin,password:process.env.TRIAL_ADMIN_PASSWORD??'',repository,gatewayKey,publicGatewayOrigin:process.env.LIVE_PUBLIC_GATEWAY_ORIGIN,connector:()=>new TikTokConnector(code=>{if(Date.now()-(diagnostics.get(code)??0)>10000){diagnostics.set(code,Date.now());console.warn('[TikTok]',code);}})});
 gateway.http.listen(port,bind,()=>console.info('TikTok backend ready. No TikTok connection until an authenticated Connect request.'));
 let closing=false;const stop=async()=>{if(closing)return;closing=true;await gateway.close();repository.close();process.exit(0);};process.on('SIGINT',()=>void stop());process.on('SIGTERM',()=>void stop());

@@ -11,7 +11,8 @@
     "trial:server": "node trial-server/index.ts",
     "dev:trial": "TEMPLE_TRIAL_PROXY=1 vite --host 127.0.0.1 --port 3001 --strictPort",
     "check:trial": "tsc -p trial-server/tsconfig.json",
-    "check:edge": "tsc --allowJs --checkJs --noEmit --target ES2022 --module ESNext --skipLibCheck --lib ES2022,DOM public/_worker.js"
+    "check:edge": "tsc --allowJs --checkJs --noEmit --target ES2022 --module ESNext --skipLibCheck --lib ES2022,DOM public/_worker.js",
+    "live:codespaces": "node trial-server/codespaces.ts"
   },
   "dependencies": {
     "@react-three/drei": "^9.122.0",

@@ -67,3 +67,24 @@ test('hosted gateway requires edge secret for login/API and WSS handshake, keepi
   const frame=await new Promise<{status:string}>((resolve,reject)=>{good.once('temple:state',resolve);good.once('connect_error',reject);});assert.equal(frame.status,'disconnected');good.disconnect();
  }finally{await gateway.close();repository.close();}
 });
+
+test('Codespaces startup fails closed without secrets or canonical host and derives only gateway 3002',async()=>{
+ const {codespacesConfig}=await import('./codespaces.ts');
+ const env={CODESPACES:'true',CODESPACE_NAME:'owner-space-test',GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN:'app.github.dev',LIVE_GATEWAY_KEY:'k'.repeat(40),TRIAL_ADMIN_PASSWORD:'p'.repeat(24)};
+ assert.deepEqual(codespacesConfig(env),{gateway:'https://owner-space-test-3002.app.github.dev',frontend:'https://tiktok-academy-live.pages.dev'});
+ for(const bad of [{CODESPACES:'false'},{CODESPACE_NAME:'owner/other'},{GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN:'evil.test'},{LIVE_GATEWAY_KEY:''},{TRIAL_ADMIN_PASSWORD:''},{TRIAL_ORIGIN:'http://example.test'},{TRIAL_ORIGIN:'https://example.test/path'}])assert.throws(()=>codespacesConfig({...env,...bad}));
+});
+test('Codespaces gateway proof matches edge contract without granting authentication',async()=>{
+ const {endpointProof}=await import('./endpoint.ts');
+ const repository=new SQLiteTempleRepository(':memory:'),password=randomBytes(24).toString('hex'),key=randomBytes(32).toString('hex');
+ const origin='https://tiktok-academy-live.pages.dev',publicGatewayOrigin='https://owner-space-test-3002.app.github.dev';
+ const gateway=createGateway({origin,password,gatewayKey:key,publicGatewayOrigin,repository,connector:()=>{throw Error('No TikTok requests in setup tests');}});
+ await new Promise<void>(r=>gateway.http.listen(0,'127.0.0.1',r));const address=gateway.http.address();assert.ok(address&&typeof address!=='string');const url='http://127.0.0.1:'+address.port;
+ try{
+  const nonce=randomBytes(32).toString('hex'),body={frontend:origin,gateway:publicGatewayOrigin,nonce};
+  const proof=await fetch(url+'/api/temple/endpoint-proof',{method:'POST',body:JSON.stringify(body)});assert.deepEqual(await proof.json(),{proof:endpointProof(key,origin,publicGatewayOrigin,nonce)});
+  for(const bad of [{nonce:'wrong'},{frontend:'https://evil.test'},{gateway:'https://evil-3002.app.github.dev'}])assert.equal((await fetch(url+'/api/temple/endpoint-proof',{method:'POST',body:JSON.stringify({...body,...bad})})).status,400);
+  assert.equal((await fetch(url+'/api/temple/state')).status,403);
+  assert.equal((await fetch(url+'/api/temple/state',{headers:{'X-Temple-Gateway':key}})).status,401);
+ }finally{await gateway.close();repository.close();}
+});

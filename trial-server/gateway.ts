@@ -6,7 +6,9 @@ import {TempleLiveService} from '../src/templeLive/service.ts';
 import type {ServerConnector} from '../src/templeLive/service.ts';
 import type {TempleRepository} from '../src/photo/live/repository.ts';
 import {TrialAuth} from './auth.ts';
-export function createGateway(options:{origin:string;password:string;repository:TempleRepository;connector:()=>ServerConnector;gatewayKey?:string}){
+import {codespaceOrigin,endpointProof} from './endpoint.ts';
+export function createGateway(options:{origin:string;password:string;repository:TempleRepository;connector:()=>ServerConnector;gatewayKey?:string;publicGatewayOrigin?:string}){
+ if(options.publicGatewayOrigin&&(!codespaceOrigin(options.publicGatewayOrigin)||!options.gatewayKey))throw Error('Invalid Codespaces gateway');
  if(options.gatewayKey!==undefined&&options.gatewayKey.length<32)throw Error('Gateway secret must be at least 32 characters');
  const gatewayAllowed=(value:string|undefined)=>!options.gatewayKey||!!value&&timingSafeEqual(createHash('sha256').update(value).digest(),createHash('sha256').update(options.gatewayKey).digest());
  const parsed=new URL(options.origin);if(parsed.origin!==options.origin||!(parsed.protocol==='https:'||(parsed.protocol==='http:'&&['127.0.0.1','localhost'].includes(parsed.hostname))))throw Error('HTTPS origin required');
@@ -20,6 +22,13 @@ export function createGateway(options:{origin:string;password:string;repository:
  const http=createServer(async(req:IncomingMessage,res:ServerResponse)=>{
   try{
    if(req.method==='GET'&&req.url==='/healthz'){res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'no-store'});res.end(JSON.stringify({service:'temple-live',status:'process-up'}));return;}
+   // Proves ownership before Pages sends any password, cookie or gateway secret.
+   // This signature is domain-separated from endpoint cookies; it grants no login.
+   if(req.method==='POST'&&req.url==='/api/temple/endpoint-proof'&&options.publicGatewayOrigin&&options.gatewayKey){
+    const r=await request(req),body=await r.json();
+    if(body.frontend!==options.origin||body.gateway!==options.publicGatewayOrigin||typeof body.nonce!=='string'||!/^[a-f0-9]{64}$/.test(body.nonce))throw Error('Invalid challenge');
+    res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'no-store'});res.end(JSON.stringify({proof:endpointProof(options.gatewayKey,options.origin,options.publicGatewayOrigin,body.nonce)}));return;
+   }
    if(!gatewayAllowed(typeof req.headers['x-temple-gateway']==='string'?req.headers['x-temple-gateway']:undefined)){res.writeHead(403,{'Cache-Control':'no-store'});res.end();return;}
    const r=await request(req);let response:Response;
    if(new URL(r.url).pathname==='/api/temple/login')response=await auth.login(r);
